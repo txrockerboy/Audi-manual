@@ -1,5 +1,5 @@
 // Service worker: app shell is cached on install; each manual is cached the first time it is opened.
-const SHELL_CACHE = 'audi-shell-76b7cdc9bf';
+const SHELL_CACHE = 'audi-shell-90da31f6fc';
 const MANUALS = 'audi-manuals-v1';
 const SHELL = ['./', 'index.html', 'app.js', 'data.bin', 'key.json', 'manifest.webmanifest',
   'pdfjs/pdf.min.mjs', 'pdfjs/pdf.worker.min.mjs', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];

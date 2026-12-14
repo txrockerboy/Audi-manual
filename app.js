@@ -148,11 +148,13 @@ const GAP=10;
 async function getPdfjs(){if(!pdfjs){pdfjs=await import('./pdfjs/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='pdfjs/pdf.worker.min.mjs';}return pdfjs;}
 function setLoading(on,t,s,pct){const L=$('#loading');L.classList.toggle('hidden',!on);if(!on)return;if(t)$('#loadT').textContent=t;$('#loadS').textContent=s||'';$('#loadBar').style.width=(pct||0)+'%';}
 const mb=n=>(n/1048576).toFixed(n>1e7?0:1)+' MB';
-async function fetchProgress(url,onp){
+async function fetchProgress(url,onp,size){
   const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
-  const len=+r.headers.get('content-length')||0;if(!r.body||!len)return r.arrayBuffer();
-  const rd=r.body.getReader(),out=new Uint8Array(len);let got=0;
-  for(;;){const {done,value}=await rd.read();if(done)break;if(got+value.length>out.length)return null;out.set(value,got);got+=value.length;onp&&onp(got,len);}
+  // content-length can be the gzip size on GitHub Pages, so collect chunks and use the real byte count
+  const len=size||+r.headers.get('content-length')||0;if(!r.body)return r.arrayBuffer();
+  const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp&&len&&onp(Math.min(got,len),len);}
+  const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length;}
   return out.buffer;
 }
 const encUrl=f=>'manuals/'+DATA.files[f];
@@ -163,7 +165,7 @@ async function viewPdf(file,pg,off){
     setLoading(true,'Opening manual…','',0);
     const cached=await isCached(file);
     if(!cached)setLoading(true,navigator.onLine?'Downloading manual…':'This manual isn\u2019t saved for offline yet','',0);
-    const [lib,buf]=await Promise.all([getPdfjs(),fetchProgress(encUrl(file),(g,t)=>{if(seq===loadSeq)setLoading(true,cached?'Opening manual…':'Downloading manual…',mb(g)+' of '+mb(t)+(cached?'':' · saved for offline after this'),g/t*100);})]);
+    const [lib,buf]=await Promise.all([getPdfjs(),fetchProgress(encUrl(file),(g,t)=>{if(seq===loadSeq)setLoading(true,cached?'Opening manual…':'Downloading manual…',mb(g)+' of '+mb(t)+(cached?'':' · saved for offline after this'),g/t*100);},DATA.sizes[file])]);
     if(seq!==loadSeq)return;
     setLoading(true,'Unlocking…','',100);
     const plain=await decryptBuf(buf);if(seq!==loadSeq)return;
@@ -260,7 +262,7 @@ async function saveAll(){
   try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}
   const fs=allFiles();let done=0,tot=fs.reduce((a,f)=>a+DATA.sizes[f],0),got=0,fail=0;
   for(const f of fs){
-    if(!(await isCached(f))){try{await fetchProgress(encUrl(f),g=>{const b=$('#offlBar');if(b)b.style.width=((got+g)/tot*100)+'%';const s=$('#offlS');if(s)s.textContent=`Saving ${done+1} of ${fs.length}… ${mb(got+g)} of ${mb(tot)}`;});}catch(e){fail++;}}
+    if(!(await isCached(f))){try{await fetchProgress(encUrl(f),g=>{const b=$('#offlBar');if(b)b.style.width=((got+g)/tot*100)+'%';const s=$('#offlS');if(s)s.textContent=`Saving ${done+1} of ${fs.length}… ${mb(got+g)} of ${mb(tot)}`;},DATA.sizes[f]);}catch(e){fail++;}}
     got+=DATA.sizes[f];done++;
   }
   saving=false;const b=$('#offl');if(b)b.classList.remove('busy');refreshOffline();
