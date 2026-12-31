@@ -59,7 +59,7 @@ const CHECK='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke=
 function goHome(){
   $('#q').value='';show('home');nav('#home');
   let h='<div class="wrap"><div class="hero">'+CAR+'<h1><span>Workshop Manual</span></h1><p>Audi A5 · S5 · RS5 &nbsp;|&nbsp; 2007 – 2016 &nbsp;|&nbsp; Pick a manual, or search every section</p><div class="tiles">'
-   +`<div class="tile"><b>${M.length}</b><small>Manuals</small></div><div class="tile"><b>${total.toLocaleString()}</b><small>Sections</small></div><div class="tile"><b>${pages.toLocaleString()}</b><small>Pages</small></div><div class="tile"><b>${DATA.cats.length}</b><small>Categories</small></div></div></div>`;
+   +`<div class="tile"><b>${M.length}</b><small>Manuals</small></div><div class="tile"><b>${total.toLocaleString()}</b><small>Sections</small></div><div class="tile"><b>${pages.toLocaleString()}</b><small>Pages</small></div><div class="tile"><b>${DATA.cats.length}</b><small>Categories</small></div><div class="tile"><b id="visits">${visitText()}</b><small>Visits</small></div></div></div>`;
   h+=`<div class="offl" id="offl"><div class="txt"><b>Offline manuals</b><small id="offlS">Checking…</small><div class="pbar"><span id="offlBar"></span></div></div><button class="ib acc" id="offlBtn" onclick="saveAll()">Save all for offline</button></div>`;
   h+='<div class="jump">'+DATA.cats.map((c,k)=>`<span class="jchip" style="--c:${CAT[c].c}" onclick="document.getElementById('cat${k}').scrollIntoView({behavior:'smooth'})"><i>${I(CAT[c].i,14)}</i>${esc(c)} <em>${M.filter(m=>m.c===c).length}</em></span>`).join('')+'</div>';
   const r=recent().filter(x=>M[x.i]);
@@ -269,12 +269,30 @@ async function saveAll(){
   if(fail)alert(fail+' manuals could not be saved. Check your connection and try again.');
 }
 
+/* ===== visit counter =====
+   Shared total kept by Abacus (https://v2.jasoncameron.dev/abacus/), since GitHub Pages can't store one.
+   Counts once per browser session, after unlock, on the live site only. Offline shows the last known total. */
+const VISIT_KEY='9cc60400f35e401467b5e8cf/visits',VISIT_HOST='txrockerboy.github.io';
+function visitText(){const n=Number(LS.get('audiVisits'));return n>0?n.toLocaleString():'\u2014';}
+async function countVisit(){
+  if(location.hostname!==VISIT_HOST)return;
+  let seen=false;try{seen=!!sessionStorage.getItem('audiVisited')}catch(e){}
+  try{
+    const r=await fetch('https://abacus.jasoncameron.dev/'+(seen?'get/':'hit/')+VISIT_KEY,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw new Error('visits '+r.status);
+    const n=(await r.json()).value;if(!Number.isFinite(n))throw new Error('visits: bad reply');
+    try{sessionStorage.setItem('audiVisited','1')}catch(e){}
+    LS.set('audiVisits',n);const el=$('#visits');if(el)el.textContent=n.toLocaleString();
+  }catch(e){console.warn(e);}
+}
+
 /* ===== boot ===== */
 function boot(){
   $('#lock').classList.add('hidden');
   total=M.reduce((a,m)=>a+m.s.length,0);pages=M.reduce((a,m)=>a+m.p,0);maxP=Math.max(...M.map(m=>m.p));
   INDEX=[];M.forEach((m,i)=>{const path=[];m.s.forEach((s,j)=>{path[s[0]]=s[1];path.length=s[0]+1;INDEX.push({i,j,t:s[1],l:s[1].toLowerCase(),path:path.slice(0,-1).join(' › ')});});});
   route(curHash());
+  countVisit();
 }
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));}
 start();
