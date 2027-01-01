@@ -1,0 +1,17 @@
+{
+  "appId": "io.github.txrockerboy.audimanual",
+  "appName": "Audi Manual",
+  "webDir": "www",
+  "server": {
+    "url": "https://txrockerboy.github.io/Audi-manual/",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#0b0d11"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}
